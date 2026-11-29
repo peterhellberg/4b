@@ -41,6 +41,7 @@ pub fn generate(
                         op = .lda_imm;
                     }
                 }
+
                 // dec shares opcode 0x5 with inc; a == 1 selects decrement.
                 // inst.spec carries the table entry, so this only fires for
                 // the "dec" spelling, never for bare "inc".
@@ -152,6 +153,7 @@ fn generateSrc(src: []const u8) !std.ArrayList(u16) {
 
     return words;
 }
+
 test "encode nop" {
     var words = try generateSrc("nop\n");
     defer words.deinit(std.testing.allocator);

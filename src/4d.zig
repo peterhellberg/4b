@@ -170,9 +170,11 @@ fn writeIfAbsent(
         error.PathAlreadyExists => return false,
         else => return e,
     };
+
     defer file.close(io);
 
     try file.writeStreamingAll(io, data);
+
     return true;
 }
 
@@ -220,6 +222,7 @@ test "writeIfAbsent creates a missing file and preserves an existing one" {
 
     const preserved = try tmp.dir.readFileAlloc(io, "prog.4a", alloc, .limited(64));
     defer alloc.free(preserved);
+
     try std.testing.expectEqualStrings("original\n", preserved);
 
     const wrote_new = try writeIfAbsent(io, tmp.dir, "other.4a", "new\n");
@@ -227,6 +230,7 @@ test "writeIfAbsent creates a missing file and preserves an existing one" {
 
     const created = try tmp.dir.readFileAlloc(io, "other.4a", alloc, .limited(64));
     defer alloc.free(created);
+
     try std.testing.expectEqualStrings("new\n", created);
 }
 

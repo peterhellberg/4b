@@ -98,11 +98,13 @@ pub fn disassemble(
         }
 
         try writeWord(w, addr, words[addr], &labels);
+
         if (is_label) in_label_body = true;
     }
 
     var list = aw.toArrayList();
     try list.shrinkToLen(alloc); // make the returned slice directly freeable
+
     return list.items;
 }
 
@@ -115,6 +117,7 @@ const LabelName = struct {
 
     fn setPositional(self: *LabelName, slot: u4) void {
         const text = std.fmt.bufPrint(&self.bytes, "@L{X:0>2}", .{slot}) catch unreachable;
+
         self.len = text.len;
     }
 
@@ -169,6 +172,7 @@ const LabelMap = struct {
         for (0..isa.MAX_SLOTS) |slot| {
             map.names[slot].setPositional(@intCast(slot));
         }
+
         if (!options.labels) return map;
 
         // A label emitted as the Nth one in source order gets slot N. Only
@@ -363,6 +367,7 @@ fn lastJump(
 ) ?LastJump {
     var found: ?LastJump = null;
     var at = addr + 1;
+
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) break;
         const d = isa.decode(words[at]);
@@ -386,9 +391,11 @@ fn isHandler(
     slot: usize,
 ) bool {
     const ret = lastJump(words, labels, addr, end) orelse return false;
+
     if (ret.slot == slot or !isConditionalJump(words, labels, ret.addr)) return false;
 
     const caller_addr = labels.slot_addr[ret.slot] orelse return false;
+
     return blockJumpsTo(words, labels, caller_addr, end, slot, true);
 }
 
@@ -403,6 +410,7 @@ fn isEmptyBody(
     var at = addr + 1;
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) return true;
+
         if (isa.decode(words[at]).op != .nop) return false;
     }
 
@@ -462,7 +470,9 @@ fn labelContent(
     }
 
     if (has_clear and (has_input or has_draw)) return .frame;
+
     if (first) |found| return found.content;
+
     return null;
 }
 
@@ -493,6 +503,7 @@ fn isHaltLoop(
 
     for (target + 1..jump) |addr| {
         if (labels.addr_slot[addr] != null) return false;
+
         if (isa.decode(words[addr]).op != .nop) return false;
     }
 
@@ -563,6 +574,7 @@ fn writeWord(
                 .iflt => "iflt",
                 else => unreachable,
             };
+
             operand = try std.fmt.bufPrint(&op_buf, "r{d}", .{d.a});
         },
         .lda_imm => {
@@ -593,6 +605,7 @@ fn writeWord(
             mnemonic = "jmp";
             if (labels.slot_addr[d.a] != null) {
                 const slot: usize = d.a;
+
                 operand = try std.fmt.bufPrint(&op_buf, "{s}", .{
                     labels.nameForSlot(slot),
                 });
@@ -666,6 +679,7 @@ test "every opcode renders with a mnemonic" {
     for (expected) |m| {
         try std.testing.expect(std.mem.indexOf(u8, text, m) != null);
     }
+
     try std.testing.expect(std.mem.indexOf(u8, text, "r1, r2") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "#8") != null);
 }
@@ -901,6 +915,7 @@ test "all-zero ROM emits no instructions" {
 test "last non-zero word sets the end of disassembly" {
     const alloc = std.testing.allocator;
     var words: [rom.IMAGE_WORDS]u16 = @splat(0);
+
     words[255] = 0x380;
 
     var image: rom.Image = undefined;

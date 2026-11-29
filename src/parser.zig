@@ -31,6 +31,7 @@ pub fn parse(
             .eof => break,
             else => {},
         }
+
         try parseLine(alloc, diag, tokens, &idx, &items);
     }
 
@@ -39,6 +40,7 @@ pub fn parse(
 
 fn peek(tokens: []const Token, idx: usize) Token {
     if (idx < tokens.len) return tokens[idx];
+
     return tokens[tokens.len - 1];
 }
 
@@ -309,6 +311,7 @@ fn parseOperand(tokens: []const Token, idx: *usize, kind: isa.OperandKind, diag:
                     .label_ref = name_tok.text,
                 };
             }
+
             if (tok.kind == .number) {
                 idx.* += 1;
 

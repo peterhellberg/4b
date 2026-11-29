@@ -15,6 +15,7 @@ const CiContext = struct {
             h ^= std.ascii.toLower(c);
             h *%= 1099511628211;
         }
+
         return h;
     }
 
@@ -57,9 +58,11 @@ pub fn isReserved(name: []const u8) bool {
                     break;
                 }
             }
+
             if (all_digit) return true;
         }
     }
+
     return false;
 }
 
@@ -90,6 +93,7 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
                             },
                             else => {},
                         }
+
                         pos += 1;
                     },
                     .jmp => {
@@ -100,6 +104,7 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
                                 }
                             }
                         }
+
                         pos += 1;
                     },
                     else => pos += 1,
@@ -127,9 +132,11 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
                 if (d.value > 0xFFF) {
                     diag.err(d.line, d.col, "dw value out of range (0-0xFFF)", .{});
                 }
+
                 pos += 1;
             },
         }
+
         if (pos == 257) {
             const span = switch (item) {
                 .label => |l| .{ l.line, l.col },
@@ -138,6 +145,7 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
                 .org => |o| .{ o.line, o.col },
                 .dw => |d| .{ d.line, d.col },
             };
+
             diag.err(span[0], span[1], "program too long (exceeds 256 instructions)", .{});
         }
     }

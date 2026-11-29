@@ -13,6 +13,7 @@ pub fn pack(words: []const u16, out: *Image) void {
         // Mask to low 12 bits: upper nibble is not part of the image.
         const w = w_raw & 0xFFF;
         const base: usize = wi * 12;
+
         for (0..12) |k| {
             if ((w >> @intCast(k)) & 1 != 0) {
                 const g = base + k;
@@ -36,6 +37,7 @@ pub fn unpack(image: *const Image, words: []u16) void {
                 word |= @as(u16, 1) << @intCast(k);
             }
         }
+
         words[wi] = word;
     }
 }
@@ -51,11 +53,13 @@ test "pack/unpack round-trip" {
     unpack(&img, &words);
 
     for (original, 0..) |w, i| try std.testing.expectEqual(w, words[i]);
+
     for (words[original.len..]) |w| try std.testing.expectEqual(0, w);
 }
 
 test "unpack lsb-first vectors" {
     var img: Image = @splat(0);
+
     img[0] = 0x80;
     img[1] = 0x03;
     img[2] = 0x21;

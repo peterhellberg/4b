@@ -48,6 +48,7 @@ pub export fn fourb_vm_tick(vm: *VM) void {
         // All historical ROMs encode a == 0 here (plain inc).
         0x5 => {
             const step: u8 = if (a == 1) 15 else 1;
+
             vm.acc = (vm.acc + step) & 0x0F;
         },
         0x6 => @memset(&vm.screen, 0),
@@ -55,11 +56,13 @@ pub export fn fourb_vm_tick(vm: *VM) void {
         0x8 => vm.acc >>= 1,
         0x9 => {
             const c = coords(vm, a, b);
+
             vm.acc = vm.screen[c.y * SCREEN_W + c.x];
         },
         0xA => {
             const c = coords(vm, a, b);
             const idx = c.y * SCREEN_W + c.x;
+
             vm.screen[idx] = if (vm.screen[idx] == 0) 1 else 0;
         },
         // flag stores its own address, so jmp re-executes the flag word
@@ -84,12 +87,14 @@ pub export fn fourb_vm_load_rom(vm: *VM, rom: [*]const u8, len: usize) void {
     while (i < PROG_SIZE and i * 12 / 8 < len) : (i += 1) {
         const base = i * 12;
         var word: u16 = 0;
+
         for (0..12) |k| {
             const g = base + k;
             if (g / 8 < len and (rom[g / 8] >> @intCast(g % 8)) & 1 != 0) {
                 word |= @as(u16, 1) << @intCast(k);
             }
         }
+
         vm.program[i] = word;
     }
 }
@@ -267,6 +272,7 @@ test "vm: pc wraps at 255" {
 
 test "vm: load rom unpacks lsb-first 12-bit words" {
     var vm: VM = undefined;
+
     vm.acc = 9;
     const rom = [_]u8{ 0x80, 0x03, 0x21 };
     fourb_vm_load_rom(&vm, &rom, rom.len);
