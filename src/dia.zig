@@ -46,7 +46,6 @@ pub const Diag = struct {
 
     pub fn err(self: *Diag, line: u32, col: u32, comptime fmt: []const u8, args: anytype) void {
         const msg = std.fmt.allocPrint(self.alloc, fmt, args) catch {
-
             self.oom = true;
 
             return;
