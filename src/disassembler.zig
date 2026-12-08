@@ -72,15 +72,18 @@ pub fn disassemble(
     options: Options,
 ) DisassembleError![]u8 {
     var words: [rom.IMAGE_WORDS]u16 = undefined;
+
     rom.unpack(image, &words);
 
     // Trailing zero words are indistinguishable from 4a's automatic
     // padding, so stop at the last non-zero word. The image is packed from
     // exactly the emitted words, which reproduces the zero fill.
     var last: ?usize = null;
+
     for (words, 0..) |word, addr| {
         if (word != 0) last = addr;
     }
+
     const end = if (last) |addr| addr + 1 else 0;
 
     // Pass 1: find the flag words that can be reproduced as labels.
@@ -88,11 +91,14 @@ pub fn disassemble(
 
     var aw: std.Io.Writer.Allocating = .init(alloc);
     errdefer aw.deinit();
+
     const w = &aw.writer;
 
     var in_label_body = false;
+
     for (0..end) |addr| {
         const is_label = labels.addr_slot[addr] != null;
+
         if (in_label_body and !is_label) {
             try w.splatByteAll(' ', body_indent);
         }
@@ -103,6 +109,7 @@ pub fn disassemble(
     }
 
     var list = aw.toArrayList();
+
     try list.shrinkToLen(alloc); // make the returned slice directly freeable
 
     return list.items;
@@ -126,6 +133,7 @@ const LabelName = struct {
             std.fmt.bufPrint(&self.bytes, "@{s}", .{role}) catch unreachable
         else
             std.fmt.bufPrint(&self.bytes, "@{s}{d}", .{ role, occurrence }) catch unreachable;
+
         self.len = text.len;
     }
 
@@ -183,8 +191,11 @@ const LabelMap = struct {
             const d = isa.decode(word);
 
             if (d.op != .flag) continue;
+
             if (d.b != 0) continue; // label syntax cannot express a B nibble
+
             if (d.a >= isa.MAX_SLOTS) continue; // slot 15 is forbidden
+
             if (d.a != next) continue; // slot would be renumbered
 
             map.addr_slot[addr] = d.a;
@@ -213,11 +224,14 @@ const LabelMap = struct {
 
         for (0..isa.MAX_SLOTS) |other| {
             if (other == slot or map.base_lens[other] == 0) continue;
+
             if (std.mem.eql(u8, map.baseSlice(other), role)) occurrence += 1;
         }
 
         @memcpy(map.bases[slot][0..role.len], role);
+
         map.base_lens[slot] = role.len;
+
         map.names[slot].setRole(role, occurrence);
     }
 
@@ -232,7 +246,9 @@ const LabelMap = struct {
 
         for (0..end) |addr| {
             const d = isa.decode(words[addr]);
+
             if (d.op != .jmp) continue;
+
             if (d.b != 0 or d.a >= isa.MAX_SLOTS) continue;
 
             const slot: usize = d.a;
@@ -241,13 +257,16 @@ const LabelMap = struct {
             const f = &facts[slot];
 
             if (isHaltLoop(words, map, target_addr, addr)) f.halt = true;
+
             if (target_addr <= addr) {
                 f.backward = true;
+
                 if (end - addr <= 2) f.from_end = true;
             }
 
             if (isConditionalJump(words, map, addr)) {
                 f.is_targeted_conditionally = true;
+
                 if (target_addr > addr) f.forward_conditional = true;
             } else {
                 f.is_targeted_unconditionally = true;
@@ -257,25 +276,32 @@ const LabelMap = struct {
             // phase guard or an ordinary load, not an init on its own; only
             // lda #k followed by sta rN is a reliable initialization.
             var at = target_addr + 1;
+
             while (at < end) : (at += 1) {
                 if (map.addr_slot[at] != null) break;
+
                 const d2 = isa.decode(words[at]);
+
                 switch (d2.op) {
                     .cls => f.has_clear = true,
                     .read => {
                         f.has_read = true;
+
                         break;
                     },
                     .inc => {
                         f.has_inc_dec = true;
+
                         break;
                     },
                     .jmp => break,
                     .lda_imm => {
                         if (at + 1 < end) {
                             const next = isa.decode(words[at + 1]);
+
                             if (next.op == .sta and next.b == 0) {
                                 f.is_init_sequence = true;
+
                                 break;
                             }
                         }
@@ -345,11 +371,16 @@ fn blockJumpsTo(
     conditional_only: bool,
 ) bool {
     var at = addr + 1;
+
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) break;
+
         const d = isa.decode(words[at]);
+
         if (d.op != .jmp or d.b != 0 or d.a != target) continue;
+
         if (conditional_only and !isConditionalJump(words, labels, at)) continue;
+
         return true;
     }
 
@@ -370,7 +401,9 @@ fn lastJump(
 
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) break;
+
         const d = isa.decode(words[at]);
+
         if (d.op == .jmp and d.b == 0 and d.a < isa.MAX_SLOTS) {
             found = .{ .addr = at, .slot = d.a };
         }
@@ -408,6 +441,7 @@ fn isEmptyBody(
     end: usize,
 ) bool {
     var at = addr + 1;
+
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) return true;
 
@@ -432,21 +466,26 @@ fn labelContent(
     var has_draw = false;
 
     var at = addr + 1;
+
     while (at < end) : (at += 1) {
         if (labels.addr_slot[at] != null) break;
 
         const d = isa.decode(words[at]);
+
         switch (d.op) {
             .cls => {
                 has_clear = true;
+
                 noteContent(&first, at, .clear);
             },
             .read => {
                 has_input = true;
+
                 noteContent(&first, at, .input);
             },
             .flip => {
                 has_draw = true;
+
                 noteContent(&first, at, .draw);
             },
             .jmp => break,
@@ -454,10 +493,13 @@ fn labelContent(
                 if (d.b != 0 or d.a > 1 or at == 0) continue;
 
                 const prev = isa.decode(words[at - 1]);
+
                 if (prev.op != .lda_mem or prev.b != 0) continue;
+
                 if (at + 1 >= end) continue;
 
                 const next = isa.decode(words[at + 1]);
+
                 if (next.op != .sta or next.b != 0 or next.a != prev.a) continue;
 
                 noteContent(&first, at, if (d.a == 1)
@@ -517,7 +559,9 @@ fn isConditionalJump(
     jump: usize,
 ) bool {
     var before = jump;
+
     while (before > 0 and labels.addr_slot[before - 1] != null) before -= 1;
+
     if (before == 0) return false;
 
     return switch (isa.decode(words[before - 1]).op) {
@@ -538,9 +582,11 @@ fn writeWord(
     // assembler recreates the very same flag word for it.
     if (labels.addr_slot[addr]) |slot| {
         var name_buf: [max_label_name_len + 1]u8 = undefined;
+
         const name = try std.fmt.bufPrint(&name_buf, "{s}:", .{
             labels.nameForSlot(slot),
         });
+
         return writeLine(w, name, null);
     }
 
@@ -551,6 +597,7 @@ fn writeWord(
     switch (d.op) {
         .nop, .read, .cls, .shl, .shr => {
             if (d.a != 0 or d.b != 0) return writeDw(w, word);
+
             mnemonic = switch (d.op) {
                 .nop => "nop",
                 .read => "read",
@@ -562,11 +609,13 @@ fn writeWord(
         },
         .lda_mem => {
             if (d.b != 0) return writeDw(w, word);
+
             mnemonic = "lda";
             operand = try std.fmt.bufPrint(&op_buf, "r{d}", .{d.a});
         },
         .sta, .ifeq, .ifgt, .iflt => {
             if (d.b != 0) return writeDw(w, word);
+
             mnemonic = switch (d.op) {
                 .sta => "sta",
                 .ifeq => "ifeq",
@@ -579,6 +628,7 @@ fn writeWord(
         },
         .lda_imm => {
             if (d.b != 0) return writeDw(w, word);
+
             mnemonic = "lda";
             operand = try std.fmt.bufPrint(&op_buf, "#{d}", .{d.a});
         },
@@ -586,6 +636,7 @@ fn writeWord(
             // opcode 0x5 with A == 1 is the local `dec` extension; A == 0 is
             // `inc`. Any other A (and any B) needs the `dw` escape hatch.
             if (d.b != 0 or d.a > 1) return writeDw(w, word);
+
             mnemonic = if (d.a == 1) "dec" else "inc";
         },
         .peek, .flip => {
@@ -597,12 +648,15 @@ fn writeWord(
             // must always use the raw numeric form — even when some other
             // address owns a label for this slot.
             if (d.b != 0 or d.a >= isa.MAX_SLOTS) return writeDw(w, word);
+
             mnemonic = "flag";
             operand = try std.fmt.bufPrint(&op_buf, "{d}", .{d.a});
         },
         .jmp => {
             if (d.b != 0 or d.a >= isa.MAX_SLOTS) return writeDw(w, word);
+
             mnemonic = "jmp";
+
             if (labels.slot_addr[d.a] != null) {
                 const slot: usize = d.a;
 
@@ -622,7 +676,9 @@ fn writeWord(
 /// (non-zero unused nibbles, or flag slot 15, which `4a` rejects).
 fn writeDw(w: *std.Io.Writer, word: u16) DisassembleError!void {
     var buf: [8]u8 = undefined;
+
     const operand = try std.fmt.bufPrint(&buf, "0x{X:0>3}", .{word});
+
     try writeLine(w, "dw", operand);
 }
 
@@ -648,7 +704,9 @@ fn writeLine(
 
 fn dis(alloc: std.mem.Allocator, words: []const u16, options: Options) ![]u8 {
     var image: rom.Image = undefined;
+
     rom.pack(words, &image);
+
     return disassemble(alloc, &image, options);
 }
 
@@ -676,6 +734,7 @@ test "every opcode renders with a mnemonic" {
         "shl",  "shr", "peek", "flip", "flag", "jmp", "ifeq", "ifgt",
         "iflt",
     };
+
     for (expected) |m| {
         try std.testing.expect(std.mem.indexOf(u8, text, m) != null);
     }
@@ -914,11 +973,13 @@ test "all-zero ROM emits no instructions" {
 
 test "last non-zero word sets the end of disassembly" {
     const alloc = std.testing.allocator;
+
     var words: [rom.IMAGE_WORDS]u16 = @splat(0);
 
     words[255] = 0x380;
 
     var image: rom.Image = undefined;
+
     rom.pack(&words, &image);
 
     const text = try disassemble(alloc, &image, .{});

@@ -95,10 +95,12 @@ pub fn main(args: std.process.Init) !u8 {
     const out = compiler.compileWords(alloc, &diag, src) catch |e| switch (e) {
         error.CompileFailed => {
             diag.printAll();
+
             return 1;
         },
         error.OutOfMemory => {
             std.debug.print("error: out of memory\n", .{});
+
             return 1;
         },
     };

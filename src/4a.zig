@@ -16,6 +16,7 @@ pub fn main(args: std.process.Init) !u8 {
     var it = try args.minimal.args.iterateAllocator(
         args.arena.allocator(),
     );
+
     _ = it.next();
 
     while (it.next()) |arg| {

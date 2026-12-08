@@ -11,6 +11,7 @@ const reserved_directives = [_][]const u8{ "const", "org", "dw" };
 const CiContext = struct {
     pub fn hash(_: @This(), s: []const u8) u64 {
         var h: u64 = 1469598103934665603;
+
         for (s) |c| {
             h ^= std.ascii.toLower(c);
             h *%= 1099511628211;
@@ -50,11 +51,14 @@ pub fn isReserved(name: []const u8) bool {
 
     if (name.len >= 2 and std.ascii.startsWithIgnoreCase(name, "r")) {
         const digits = name[1..];
+
         if (digits.len > 0) {
             var all_digit = true;
+
             for (digits) |c| {
                 if (!std.ascii.isDigit(c)) {
                     all_digit = false;
+
                     break;
                 }
             }
@@ -82,6 +86,7 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
                 switch (inst.spec.op) {
                     .flag => {
                         const flag_op: isa.Operand = inst.a orelse isa.Operand{ .flag_slot = 0 };
+
                         switch (flag_op) {
                             .label_ref => |name| {
                                 _ = defineLabel(&sym, diag, name, inst.line, inst.col);
@@ -156,22 +161,26 @@ pub fn analyze(alloc: std.mem.Allocator, diag: *dia.Diag, items: []const Item) A
 fn defineLabel(sym: *Symbols, diag: *dia.Diag, name: []const u8, line: u32, col: u32) ?u4 {
     if (isReserved(name)) {
         diag.err(line, col, "reserved name '{s}' cannot be used as a label identifier", .{name});
+
         return null;
     }
 
     if (sym.labels.get(name)) |existing| {
         diag.err(line, col, "label '@{s}' is already defined", .{name});
+
         return existing;
     }
 
     if (sym.next_slot > 14) {
         diag.err(line, col, "too many labels (max 15)", .{});
+
         return null;
     }
 
     const slot: u4 = @intCast(sym.next_slot);
 
     sym.next_slot += 1;
+
     sym.labels.put(name, slot) catch return null;
 
     return slot;

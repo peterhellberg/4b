@@ -17,6 +17,7 @@ pub fn pack(words: []const u16, out: *Image) void {
         for (0..12) |k| {
             if ((w >> @intCast(k)) & 1 != 0) {
                 const g = base + k;
+
                 out[g / 8] |= @as(u8, 1) << @intCast(g % 8);
             }
         }
@@ -31,8 +32,10 @@ pub fn unpack(image: *const Image, words: []u16) void {
 
     for (0..IMAGE_WORDS) |wi| {
         var word: u16 = 0;
+
         for (0..12) |k| {
             const g = wi * 12 + k;
+
             if ((image[g / 8] >> @intCast(g % 8)) & 1 != 0) {
                 word |= @as(u16, 1) << @intCast(k);
             }
@@ -46,10 +49,13 @@ test "pack/unpack round-trip" {
     const original = [_]u16{
         0x000, 0x380, 0x210, 0xFFF, 0xB00, 0xC0F, 0x9AB, 0x512,
     };
+
     var img: Image = undefined;
+
     pack(&original, &img);
 
     var words: [IMAGE_WORDS]u16 = undefined;
+
     unpack(&img, &words);
 
     for (original, 0..) |w, i| try std.testing.expectEqual(w, words[i]);
@@ -65,6 +71,7 @@ test "unpack lsb-first vectors" {
     img[2] = 0x21;
 
     var words: [IMAGE_WORDS]u16 = undefined;
+
     unpack(&img, &words);
 
     try std.testing.expectEqual(0x380, words[0]);
@@ -74,6 +81,7 @@ test "unpack lsb-first vectors" {
 
 test "pack lda #8 sta r1" {
     const words = [_]u16{ 0x380, 0x210 };
+
     var img: Image = undefined;
 
     pack(&words, &img);
@@ -87,6 +95,7 @@ test "pack lda #8 sta r1" {
 
 test "pack nop" {
     const words = [_]u16{0x000};
+
     var img: Image = undefined;
 
     pack(&words, &img);
@@ -96,6 +105,7 @@ test "pack nop" {
 
 test "pack flag and jmp" {
     const words = [_]u16{ 0xB00, 0xC00 };
+
     var img: Image = undefined;
 
     pack(&words, &img);
@@ -108,6 +118,7 @@ test "pack flag and jmp" {
 
 test "pack masks upper nibble" {
     const words = [_]u16{0xFFFF};
+
     var img: Image = undefined;
 
     pack(&words, &img);

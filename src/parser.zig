@@ -23,9 +23,11 @@ pub fn parse(
 
     while (idx < tokens.len) {
         const tok = tokens[idx];
+
         switch (tok.kind) {
             .eol => {
                 idx += 1;
+
                 continue;
             },
             .eof => break,
@@ -53,9 +55,12 @@ fn parseLine(
 ) ParseError!void {
     while (true) {
         const t = peek(tokens, idx.*);
+
         if (t.kind == .eol or t.kind == .eof) break;
+
         if (t.kind == .at) {
             idx.* += 1;
+
             const name_tok = expectToken(tokens, idx, .ident, diag, "expected label name after '@'") orelse return error.ParseError;
 
             _ = expectToken(tokens, idx, .colon, diag, "expected ':' after label name") orelse return error.ParseError;
@@ -93,6 +98,7 @@ fn parseStatement(
 
     if (std.ascii.eqlIgnoreCase(tok.text, "const")) {
         idx.* += 1;
+
         const name_tok = expectToken(tokens, idx, .ident, diag, "expected const name") orelse return error.ParseError;
 
         _ = expectToken(tokens, idx, .equals, diag, "expected '=' after const name") orelse return error.ParseError;
@@ -101,6 +107,7 @@ fn parseStatement(
 
         if (val_tok.value > 15) {
             diag.err(val_tok.line, val_tok.col, "const value out of range (0-15)", .{});
+
             return error.ParseError;
         }
 
@@ -123,6 +130,7 @@ fn parseStatement(
 
         if (val_tok.value > 256) {
             diag.err(val_tok.line, val_tok.col, "org position out of range (0-256)", .{});
+
             return error.ParseError;
         }
 
@@ -144,6 +152,7 @@ fn parseStatement(
 
         if (val_tok.value > 0xFFF) {
             diag.err(val_tok.line, val_tok.col, "dw value out of range (0-0xFFF)", .{});
+
             return error.ParseError;
         }
 
@@ -343,6 +352,7 @@ fn expectToken(
 
     if (tok.kind == expected) {
         idx.* += 1;
+
         return tok;
     }
 

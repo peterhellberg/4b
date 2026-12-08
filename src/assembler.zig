@@ -300,6 +300,7 @@ test "const substitution" {
     const alloc = arena.allocator();
 
     var diag = dia.Diag.init(alloc, "<test>", "const N = 8\nlda #N\n");
+
     const image = try assemble(alloc, &diag, "const N = 8\nlda #N\n");
 
     try std.testing.expectEqual(0, diag.errors.items.len);
@@ -318,6 +319,7 @@ test "names are case-insensitive" {
     const src = "@Foo:\nlda #n\njmp @fOO\nconst N = 8\n";
 
     var diag = dia.Diag.init(alloc, "<test>", src);
+
     const image = try assemble(alloc, &diag, src);
 
     try std.testing.expectEqual(0, diag.errors.items.len);

@@ -153,6 +153,7 @@ pub fn lex(
 
             if (c == '0' and i + 1 < src.len) {
                 const next = src[i + 1];
+
                 if (next == 'x' or next == 'X') {
                     radix = 16;
                     i += 2;

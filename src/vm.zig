@@ -19,9 +19,12 @@ pub const VM = extern struct {
 pub export fn fourb_vm_init(vm: *VM) void {
     @memset(&vm.program, 0);
     @memset(&vm.regs, 0);
+
     vm.acc = 0;
+
     @memset(&vm.screen, 0);
     @memset(&vm.flags, 0);
+
     vm.pc = 0;
     vm.buttons = 0;
 }
@@ -83,13 +86,17 @@ pub export fn fourb_vm_tick(vm: *VM) void {
 
 pub export fn fourb_vm_load_rom(vm: *VM, rom: [*]const u8, len: usize) void {
     fourb_vm_init(vm);
+
     var i: usize = 0;
+
     while (i < PROG_SIZE and i * 12 / 8 < len) : (i += 1) {
         const base = i * 12;
+
         var word: u16 = 0;
 
         for (0..12) |k| {
             const g = base + k;
+
             if (g / 8 < len and (rom[g / 8] >> @intCast(g % 8)) & 1 != 0) {
                 word |= @as(u16, 1) << @intCast(k);
             }
@@ -106,66 +113,80 @@ fn inst(op: u4, a: u4, b: u4) u16 {
 
 test "vm: data movement and alu" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
 
     vm.program[0] = inst(0x0, 0xF, 0xF);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(1, vm.pc);
 
     vm.program[1] = inst(0x3, 9, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(9, vm.acc);
 
     vm.program[2] = inst(0x2, 4, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(9, vm.regs[4]);
 
     vm.acc = 0;
     vm.program[3] = inst(0x1, 4, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(9, vm.acc);
 
     vm.buttons = 0b1010;
     vm.program[4] = inst(0x4, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0b1010, vm.acc);
 
     vm.acc = 15;
     vm.program[5] = inst(0x5, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.acc);
 
     vm.acc = 8;
     vm.program[6] = inst(0x7, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.acc);
 
     vm.acc = 15;
     vm.program[7] = inst(0x7, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(14, vm.acc);
 
     vm.acc = 1;
     vm.program[8] = inst(0x8, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.acc);
 
     vm.acc = 15;
     vm.program[9] = inst(0x8, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(7, vm.acc);
 }
 
 test "vm: dec wraps mod 16, inc ignores spare nibble" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
 
     // dec (opcode 0x5, a == 1) from every value.
     var v: u8 = 0;
+
     while (v < 16) : (v += 1) {
         vm.acc = v;
         vm.program[0] = inst(0x5, 1, 0);
         vm.pc = 0;
+
         fourb_vm_tick(&vm);
         try std.testing.expectEqual(v -% 1 & 0x0F, vm.acc);
     }
@@ -174,6 +195,7 @@ test "vm: dec wraps mod 16, inc ignores spare nibble" {
     vm.acc = 15;
     vm.program[0] = inst(0x5, 0, 0xF);
     vm.pc = 0;
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.acc);
 
@@ -181,33 +203,41 @@ test "vm: dec wraps mod 16, inc ignores spare nibble" {
     vm.acc = 5;
     vm.program[0] = inst(0x5, 2, 0);
     vm.pc = 0;
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(6, vm.acc);
 }
 
 test "vm: peek flip cls" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     vm.regs[2] = 3;
     vm.regs[3] = 5;
 
     vm.program[0] = inst(0xA, 2, 3);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(1, vm.screen[5 * SCREEN_W + 3]);
     try std.testing.expectEqual(0, vm.screen[5 * SCREEN_W + 2]);
 
     vm.program[1] = inst(0x9, 2, 3);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(1, vm.acc);
 
     vm.program[2] = inst(0x6, 0, 0);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.screen[5 * SCREEN_W + 3]);
 }
 
 test "vm: flag records own position and jmp returns to it" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     vm.program[13] = inst(0xB, 1, 0);
     vm.program[14] = inst(0xC, 1, 0);
     vm.pc = 13;
@@ -226,12 +256,15 @@ test "vm: flag records own position and jmp returns to it" {
 
 fn expectSkip(comptime op: u4, r: u4, acc: u4, executes_next: bool) !void {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     vm.program[100] = inst(op, 9, 0);
     vm.program[101] = inst(0x3, 15, 0);
     vm.pc = 100;
     vm.acc = acc;
     vm.regs[9] = r;
+
     fourb_vm_tick(&vm);
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(executes_next, vm.acc == 15);
@@ -251,18 +284,24 @@ test "vm: ifeq ifgt iflt conditional skip" {
 
 test "vm: pc wraps at 255" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     vm.program[255] = inst(0xB, 2, 0);
     vm.pc = 255;
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(255, vm.flags[2]);
     try std.testing.expectEqual(0, vm.pc);
 
     var vm2: VM = undefined;
+
     fourb_vm_init(&vm2);
+
     vm2.flags[3] = 255;
     vm2.program[0] = inst(0xC, 3, 0);
     vm2.program[255] = inst(0x5, 0, 0);
+
     fourb_vm_tick(&vm2);
     try std.testing.expectEqual(255, vm2.pc);
     fourb_vm_tick(&vm2);
@@ -274,7 +313,9 @@ test "vm: load rom unpacks lsb-first 12-bit words" {
     var vm: VM = undefined;
 
     vm.acc = 9;
+
     const rom = [_]u8{ 0x80, 0x03, 0x21 };
+
     fourb_vm_load_rom(&vm, &rom, rom.len);
     try std.testing.expectEqual(0x380, vm.program[0]);
     try std.testing.expectEqual(0x210, vm.program[1]);
@@ -283,6 +324,7 @@ test "vm: load rom unpacks lsb-first 12-bit words" {
     try std.testing.expectEqual(0, vm.pc);
 
     const truncated = [_]u8{ 0xFF, 0xFF };
+
     fourb_vm_load_rom(&vm, &truncated, truncated.len);
     try std.testing.expectEqual(0xFFF, vm.program[0]);
     try std.testing.expectEqual(0x00F, vm.program[1]);
@@ -302,26 +344,34 @@ test "vm: c abi layout matches 4b.c" {
 
 test "vm: conditional skip wraps past 255" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     // ifeq r9 with r9 != acc skips the word at 0, landing on 1.
     vm.program[255] = inst(0xD, 9, 0);
     vm.program[0] = inst(0x3, 7, 0);
     vm.pc = 255;
     vm.acc = 5;
     vm.regs[9] = 4;
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(1, vm.pc);
 }
 
 test "vm: double flip toggles back" {
     var vm: VM = undefined;
+
     fourb_vm_init(&vm);
+
     vm.regs[0] = 1;
     vm.regs[1] = 1;
     vm.program[0] = inst(0xA, 0, 1);
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(1, vm.screen[1 * SCREEN_W + 1]);
+
     vm.pc = 0;
+
     fourb_vm_tick(&vm);
     try std.testing.expectEqual(0, vm.screen[1 * SCREEN_W + 1]);
 }

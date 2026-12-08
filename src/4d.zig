@@ -15,6 +15,7 @@ pub fn main(args: std.process.Init) !u8 {
     var it = try args.minimal.args.iterateAllocator(
         args.arena.allocator(),
     );
+
     _ = it.next();
 
     while (it.next()) |arg| {
@@ -102,6 +103,7 @@ pub fn main(args: std.process.Init) !u8 {
     }
 
     var image: rom.Image = undefined;
+
     @memcpy(&image, src);
 
     const text = disassembler.disassemble(alloc, &image, .{
@@ -218,6 +220,7 @@ test "writeIfAbsent creates a missing file and preserves an existing one" {
     });
 
     const wrote_existing = try writeIfAbsent(io, tmp.dir, "prog.4a", "new\n");
+
     try std.testing.expect(!wrote_existing);
 
     const preserved = try tmp.dir.readFileAlloc(io, "prog.4a", alloc, .limited(64));
@@ -226,6 +229,7 @@ test "writeIfAbsent creates a missing file and preserves an existing one" {
     try std.testing.expectEqualStrings("original\n", preserved);
 
     const wrote_new = try writeIfAbsent(io, tmp.dir, "other.4a", "new\n");
+
     try std.testing.expect(wrote_new);
 
     const created = try tmp.dir.readFileAlloc(io, "other.4a", alloc, .limited(64));

@@ -32,6 +32,7 @@ pub fn generate(
             },
             .inst => |inst| {
                 var a_val = resolveOperand(sym, inst.spec.a, inst.a, diag, inst.line, inst.col);
+
                 const b_val = resolveOperand(sym, inst.spec.b, inst.b, diag, inst.line, inst.col);
 
                 var op = inst.spec.op;
@@ -61,6 +62,7 @@ pub fn generate(
             },
             .dw => |d| {
                 try words.append(alloc, d.value);
+
                 pos += 1;
             },
         }
@@ -131,12 +133,14 @@ fn generateSrc(src: []const u8) !std.ArrayList(u16) {
     const tokens = try @import("lexer.zig").lex(alloc, &diag, src);
     defer {
         var t = tokens;
+
         t.deinit(alloc);
     }
 
     const items = try @import("parser.zig").parse(alloc, &diag, tokens.items);
     defer {
         var it = items;
+
         it.deinit(alloc);
     }
 

@@ -58,6 +58,7 @@ pub const Diag = struct {
             .col = col,
         }) catch {
             self.alloc.free(msg);
+
             self.oom = true;
         };
     }
@@ -129,6 +130,7 @@ test "err records message and oom sticks" {
     try std.testing.expectEqualStrings("boom 7", diag.errors.items[0].msg);
 
     diag.alloc = std.testing.failing_allocator;
+
     diag.err(1, 1, "lost", .{});
 
     try std.testing.expect(diag.oom);
