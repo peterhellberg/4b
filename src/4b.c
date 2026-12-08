@@ -17,6 +17,7 @@
 
 typedef struct {
   const char *name;
+
   Color bg;
   Color fg;
 } Palette;
@@ -83,6 +84,7 @@ static uint8_t *read_file(const char *path, size_t *out_len) {
 
   if (n <= 0) {
     fclose(f);
+
     return NULL;
   }
 
@@ -98,6 +100,7 @@ static uint8_t *read_file(const char *path, size_t *out_len) {
   }
 
   fclose(f);
+
   *out_len = (size_t)n;
 
   return buf;
@@ -105,11 +108,13 @@ static uint8_t *read_file(const char *path, size_t *out_len) {
 
 static bool parse_color(const char *s, Color *out) {
   const char *p = s;
+
   if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
     p += 2;
 
   unsigned long hex;
   char *end;
+
   hex = strtoul(p, &end, 16);
 
   if (end != p && *end == '\0' && (size_t)(end - p) == 6 && hex <= 0xFFFFFF) {
@@ -157,26 +162,33 @@ static void dump_vm(const VM *vm, long steps, unsigned buttons) {
   for (int i = 0; i < 4; i++) {
     for (int j = 0; j < 4; j++) {
       int r = i * 4 + j;
+
       printf("r%-2d=%-2u ", r, vm->regs[r] & 0x0F);
     }
+
     printf("\n");
   }
 
   printf("\n");
   printf("flags:");
+
   for (int i = 0; i < 16; i++)
     printf(" %d=%u", i, vm->flags[i]);
+
   printf("\n\n");
 
   printf("screen:\n");
+
   int lit = 0;
 
   for (int y = 0; y < SCREEN_H; y++) {
     for (int x = 0; x < SCREEN_W; x++) {
       int on = vm->screen[y * SCREEN_W + x] != 0;
       lit += on;
+
       printf("%c", on ? '#' : '.');
     }
+
     printf("\n");
   }
 
@@ -190,6 +202,7 @@ static void trace_tick(const VM *vm, long n) {
 
 typedef struct {
   const char *rom_path;
+
   int scale;
   int speed;
   long debug_steps;
@@ -272,6 +285,7 @@ static int parse_args(int argc, char **argv, Options *opts) {
       opts->buttons_mask = (unsigned)strtoul(argv[++i], NULL, 0) & 0xF;
     else if ((strcmp(argv[i], "-p") == 0 ||
               strcmp(argv[i], "--palette") == 0)) {
+
       if (i + 1 >= argc || argv[i + 1][0] == '-') {
         fprintf(stderr, "available palettes:\n");
 
@@ -280,7 +294,9 @@ static int parse_args(int argc, char **argv, Options *opts) {
 
         return 2;
       }
+
       const Palette *p = find_palette(argv[++i]);
+
       if (!p) {
         fprintf(stderr, "4b: unknown palette: %s\n", argv[i]);
         fprintf(stderr, "available palettes:\n");
@@ -295,6 +311,7 @@ static int parse_args(int argc, char **argv, Options *opts) {
       opts->bg = p->bg;
     } else if ((strcmp(argv[i], "-f") == 0 || strcmp(argv[i], "--fg") == 0) &&
                i + 1 < argc) {
+
       if (!parse_color(argv[++i], &opts->fg)) {
         fprintf(stderr, "4b: invalid color: %s (expected R,G,B or hex)\n",
                 argv[i]);
@@ -303,6 +320,7 @@ static int parse_args(int argc, char **argv, Options *opts) {
       }
     } else if ((strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--bg") == 0) &&
                i + 1 < argc) {
+
       if (!parse_color(argv[++i], &opts->bg)) {
         fprintf(stderr, "4b: invalid color: %s (expected R,G,B or hex)\n",
                 argv[i]);
@@ -312,11 +330,14 @@ static int parse_args(int argc, char **argv, Options *opts) {
     } else if (argv[i][0] != '-') {
       if (opts->rom_path) {
         fprintf(stderr, "4b: multiple input files\n");
+
         return 1;
       }
+
       opts->rom_path = argv[i];
     } else {
       fprintf(stderr, "4b: unknown option: %s\n", argv[i]);
+
       return 1;
     }
   }
@@ -334,6 +355,7 @@ static int load_rom(const char *rom_path, uint8_t *assembled,
     /* Source file: assemble/compile with the embedded toolchain. */
     int is_4c = ends_with(rom_path, ".4c");
     size_t src_len;
+
     char *src = (char *)read_file(rom_path, &src_len);
 
     if (!src) {
@@ -367,6 +389,7 @@ static int load_rom(const char *rom_path, uint8_t *assembled,
 
   uint8_t *file_rom = read_file(rom_path, rom_len);
   *heap_rom = 1;
+
   if (!file_rom) {
     fprintf(stderr, "4b: cannot read %s\n", rom_path);
 
@@ -413,6 +436,7 @@ static int run_gui(VM *vm, const char *rom_path, const uint8_t *rom,
     base = sep;
 
   base = base ? base + 1 : rom_path;
+
   char stem[256];
 
   snprintf(stem, sizeof(stem), "%s", base);
@@ -449,10 +473,13 @@ static int run_gui(VM *vm, const char *rom_path, const uint8_t *rom,
 
     if (IsKeyDown(KEY_LEFT))
       btns |= 1;
+
     if (IsKeyDown(KEY_RIGHT))
       btns |= 2;
+
     if (IsKeyDown(KEY_UP))
       btns |= 4;
+
     if (IsKeyDown(KEY_DOWN))
       btns |= 8;
 
@@ -485,8 +512,10 @@ int main(int argc, char **argv) {
   Options opts;
 
   int arg_rc = parse_args(argc, argv, &opts);
+
   if (arg_rc == 2)
     return 0;
+
   if (arg_rc != 0)
     return arg_rc;
 
@@ -507,7 +536,9 @@ int main(int argc, char **argv) {
 
   static uint8_t assembled[ROM_SIZE];
   size_t rom_len;
+
   const uint8_t *rom;
+
   int heap_rom = 0;
 
   if (load_rom(opts.rom_path, assembled, &rom, &rom_len, &heap_rom) != 0)
@@ -515,6 +546,7 @@ int main(int argc, char **argv) {
 
   if (opts.trace && opts.debug_steps < 0) {
     fprintf(stderr, "4b: -t/--trace requires -d/--debug N\n");
+
     if (heap_rom)
       free((void *)rom);
 
@@ -526,6 +558,7 @@ int main(int argc, char **argv) {
   fourb_vm_load_rom(&vm, rom, rom_len);
 
   int rc;
+
   if (opts.debug_steps >= 0)
     rc = run_headless(&vm, &opts);
   else
